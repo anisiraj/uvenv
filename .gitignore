@@ -1,0 +1,4 @@
+# nothing to build; keep stray editor/OS files out
+*.swp
+*~
+.DS_Store

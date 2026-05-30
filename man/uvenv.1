@@ -1,0 +1,214 @@
+.TH UVENV 1 "2026-05-30" "uvenv 1.0" "User Commands"
+.SH NAME
+uvenv \- conda\-like named virtual environments for uv
+.SH SYNOPSIS
+.B uvenv
+.I command
+.RI [ name ]
+.RI [ args... ]
+.SH DESCRIPTION
+.B uvenv
+manages a central store of Python virtual environments built with
+.BR uv (1),
+giving them conda\-style names so they can be created, activated, shared
+between projects, and removed without rebuilding heavy dependencies.
+.PP
+Every environment lives in exactly one place,
+.IR "$UV_VENV_HOME/<name>" ,
+where
+.B UV_VENV_HOME
+defaults to
+.IR ~/.uv_venvs .
+A project consumes an environment through a
+.I .venv
+symlink that points into the store, so there is no duplication of large
+(often multi\-gigabyte, compiled) environments and the project continues to
+work normally with
+.BR "uv run" ,
+.BR python ,
+and installed console scripts.
+.PP
+.B uvenv
+is a shell function and must be sourced (see
+.BR INSTALLATION ),
+because activation has to modify the current shell.
+.SH COMMANDS
+.TP
+.BI "create " "name " [ "uv args..." ]
+Build a new stored environment named
+.IR name .
+If the current directory contains a
+.IR pyproject.toml ,
+it runs
+.B uv sync
+into the store (extra arguments are forwarded to
+.BR "uv sync" );
+otherwise it creates a bare environment with
+.B uv venv
+(extra arguments are forwarded to
+.BR "uv venv" ,
+e.g.\&
+.BR "--python 3.12" ).
+This is the primary way to provision and manage additional environments
+after installation.
+.TP
+.BI "save " name
+Move the current directory's
+.I ./.venv
+into the store as
+.IR name ,
+fix the absolute paths baked into its activation and console scripts, and
+replace
+.I ./.venv
+with a symlink to the stored copy. Preserves already\-compiled packages
+(no rebuild). Fails if
+.I ./.venv
+is missing or already a symlink, or if
+.I name
+already exists.
+.TP
+.BI "load " name
+.TQ
+.BI "activate " name
+.TQ
+.BI "use " name
+Activate the stored environment
+.I name
+in the current shell (like
+.BR "conda activate" ).
+.TP
+.B deactivate
+.TQ
+.B off
+Deactivate the currently active environment.
+.TP
+.BI "link " name
+Create a
+.I ./.venv
+symlink in the current directory pointing at the stored environment
+.IR name ,
+so an existing env can be reused by another project. Fails if
+.I ./.venv
+already exists.
+.TP
+.B list
+.TQ
+.B ls
+List stored environments with their on\-disk sizes.
+.TP
+.BI "path " name
+Print the absolute path of stored environment
+.IR name .
+.TP
+.BI "rm " name
+.TQ
+.BI "remove " name
+.TQ
+.BI "delete " name
+Delete the stored environment
+.I name
+after an interactive confirmation. Any
+.I .venv
+symlinks pointing at it in other projects will become dangling.
+.TP
+.B which
+.TQ
+.B current
+Print the path of the currently active environment, if any.
+.TP
+.B help
+Show a short usage summary.
+.SH "TYPICAL WORKFLOW"
+Create and manage several named environments:
+.PP
+.RS 4
+.EX
+# Build a fresh env from a project's lockfile
+cd ~/projects/finetune
+uvenv create finetune
+
+# Build a bare env on a specific Python
+uvenv create scratch --python 3.12
+
+# Reuse an env in a different project
+cd ~/projects/other
+uvenv link finetune
+uv run python train.py
+
+# Activate without any project
+uvenv load finetune
+python ...
+uvenv deactivate
+
+# Inspect and clean up
+uvenv list
+uvenv rm scratch
+.EE
+.RE
+.PP
+Adopt an environment you already built by hand:
+.PP
+.RS 4
+.EX
+cd ~/projects/heavy-deps
+uvenv save heavy        # moves ./.venv into the store, symlinks it back
+.EE
+.RE
+.SH "SHARED ENVIRONMENT SEMANTICS"
+A symlinked
+.I .venv
+is shared: running
+.B uv pip install
+or
+.B uv sync
+from any project that links the same environment mutates it for every
+project linking it, exactly like a named conda environment. Use
+.B uvenv create
+to provision an isolated environment instead of sharing one. Because
+.B uv sync
+reconciles an environment to the current project's lockfile, only
+.B link
+an environment into projects with compatible dependencies.
+.SH ENVIRONMENT
+.TP
+.B UV_VENV_HOME
+Directory holding the environment store. Defaults to
+.IR ~/.uv_venvs .
+.TP
+.B UV_PROJECT_ENVIRONMENT
+Set transiently by
+.B uvenv create
+to direct
+.B uv sync
+output into the store.
+.SH FILES
+.TP
+.I ~/.uv_venvs/
+Default environment store.
+.TP
+.I ~/.uv_venvs/uvenv.sh
+The shell function implementation, sourced from the user's shell startup.
+.SH INSTALLATION
+Source the implementation from
+.IR ~/.bashrc :
+.PP
+.RS 4
+.EX
+echo 'source ~/.uv_venvs/uvenv.sh' >> ~/.bashrc
+.EE
+.RE
+.PP
+Install this man page (user\-local):
+.PP
+.RS 4
+.EX
+mkdir -p ~/.local/share/man/man1
+cp ~/.uv_venvs/uvenv.1 ~/.local/share/man/man1/
+mandb ~/.local/share/man >/dev/null 2>&1 || true
+.EE
+.RE
+.SH "SEE ALSO"
+.BR uv (1),
+.BR python (1)
+.SH AUTHOR
+Generated for deeptij2007@gmail.com.
